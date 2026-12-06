@@ -6,7 +6,7 @@ Personal [Herdr](https://github.com/herdr-dev) configuration, layouts, mods, and
 
 - **`layouts/coordinator.json`** — No-sidebar, 50/50 split layout: interactive Coordinator `pi-bolt` terminal on the left, live worker thread list & interactive thread viewer on the right, with a minimal top bar.
 - **`mods/`** — Custom Herdr UI mods:
-  - `coord-bar` — Top bar with project switcher pill, repo/branch status, Start Coordinator button, `MEMORY N/150` badge, and `+ Thread`.
+  - `coord-bar` — Top bar with project switcher pill, repo/branch status, Start Coordinator button, `MEMORY N/150` badge, and `+ Thread`. It also remembers which thread each project had open in the viewer and reopens it when you switch back.
   - `coord-picker` — Compact, keyboard-first project switcher (`Cmd+.`) grouping projects by status (`Needs attention` → `Working` → `Projects`), nesting git worktrees under their parent repo, and indicating remote machines.
   - `coord-threads` — Live worker list grouped by status with branch, `model · thinking` pill, elapsed time, and PR badges.
   - `coord-viewer-bar` / `coord-viewer-empty` — Header bar for the interactive worker terminal (back, promote to tab, cleanup).

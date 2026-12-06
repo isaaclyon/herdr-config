@@ -18,6 +18,7 @@ import {
   checking,
   window as win,
 } from "herdr";
+import { syncViewerToSpace } from "./thread-memory.js";
 
 const MAX_MEMORY_LINES = 150;
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -195,6 +196,7 @@ export default class CoordBar extends View {
     const t = theme();
     const w = win() ?? {};
     const info = activeSpaceInfo();
+    if (!checking()) syncViewerToSpace(spaces().find((s) => s.active)?.id);
     if (!info.space) {
       return h_flex().size_full().items_center().px(12).text_size(13).text_color(t.muted).child("No project space");
     }
