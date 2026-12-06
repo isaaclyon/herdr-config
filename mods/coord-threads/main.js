@@ -37,6 +37,16 @@ function slugify(s) {
     .replace(/^-+|-+$/g, "");
 }
 
+function resolveProjectSlug(spaceName, repoPath) {
+  if (repoPath) {
+    const wt = repoPath.match(/\/([^/]+)\/\.worktrees\/[^/]+/);
+    if (wt) return slugify(wt[1]);
+    const hwt = repoPath.match(/\/\.herdr\/worktrees\/([^/]+)\//);
+    if (hwt) return slugify(hwt[1]);
+  }
+  return slugify(spaceName || (repoPath ? repoPath.split("/").pop() : "project"));
+}
+
 function shortModel(m) {
   if (!m) return "";
   const parts = String(m).split("/");
@@ -99,7 +109,7 @@ function activeProjectContext() {
   const lead = activeTabPanes.find((p) => p.focused) ?? activeTabPanes[0] ?? spacePanes[0] ?? null;
   const machine = space.machine ?? null;
   const repo = lead?.cwd || space.folder || null;
-  const project = slugify(space.name || (repo ? repo.split("/").pop() : "project"));
+  const project = resolveProjectSlug(space.name, repo);
 
   const allTerms = terminals();
   const coordPane = activeTabPanes.find((p) => {

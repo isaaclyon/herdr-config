@@ -31,11 +31,12 @@ function setNode(node, id, fn) {
 }
 
 export default class CoordSpawn extends View {
-  init(p, cx) {
-    this.project = p?.project || "project";
-    this.repo = p?.repo || "";
-    this.parent = p?.parent || "";
-    this.machine = p?.machine ?? null;
+  init(_p, cx) {
+    const p = props() ?? {};
+    this.project = p.project || "project";
+    this.repo = p.repo || "";
+    this.parent = p.parent || "";
+    this.machine = p.machine ?? null;
     this.thinking = "default";
     this.submitting = false;
     this.error = null;

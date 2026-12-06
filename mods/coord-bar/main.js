@@ -29,6 +29,16 @@ function slugify(s) {
     .replace(/^-+|-+$/g, "");
 }
 
+function resolveProjectSlug(spaceName, repoPath) {
+  if (repoPath) {
+    const wt = repoPath.match(/\/([^/]+)\/\.worktrees\/[^/]+/);
+    if (wt) return slugify(wt[1]);
+    const hwt = repoPath.match(/\/\.herdr\/worktrees\/([^/]+)\//);
+    if (hwt) return slugify(hwt[1]);
+  }
+  return slugify(spaceName || (repoPath ? repoPath.split("/").pop() : "project"));
+}
+
 function own(el) {
   return el
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
@@ -56,7 +66,7 @@ function activeSpaceInfo() {
   const machine = space.machine ?? null;
   const repo = lead?.cwd || space.folder || null;
   const branch = lead?.branch || space.branch || null;
-  const project = slugify(space.name || (repo ? repo.split("/").pop() : "project"));
+  const project = resolveProjectSlug(space.name, repo);
 
   // Check if any pane in the active tab is running pi-bolt / pi / an agent
   const allTerms = terminals();

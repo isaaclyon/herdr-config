@@ -26,8 +26,16 @@ function isCoordinatorLayoutActive(): boolean {
   }
 }
 
+function resolveProjectSlug(cwd: string): string {
+  const wt = cwd.match(/\/([^/]+)\/\.worktrees\/[^/]+/);
+  if (wt) return slugify(wt[1]) || "project";
+  const hwt = cwd.match(/\/\.herdr\/worktrees\/([^/]+)\//);
+  if (hwt) return slugify(hwt[1]) || "project";
+  return slugify(path.basename(cwd)) || "project";
+}
+
 function buildCoordinatorNote(cwd: string): { project: string; text: string } {
-  const project = slugify(path.basename(cwd)) || "project";
+  const project = resolveProjectSlug(cwd);
   const projectsDir = process.env.HERDR_PROJECTS_DIR || path.join(os.homedir(), ".herdr", "projects");
   const memoryPath = path.join(projectsDir, project, "MEMORY.md");
   const skillPath = path.join(os.homedir(), ".pi", "agent", "skills", "project-coordinator", "SKILL.md");

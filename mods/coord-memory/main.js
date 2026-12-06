@@ -22,9 +22,10 @@ function countLines(text) {
 }
 
 export default class CoordMemory extends View {
-  init(p, cx) {
-    this.project = p?.project || "project";
-    this.machine = p?.machine ?? null;
+  init(_p, cx) {
+    const p = props() ?? {};
+    this.project = p.project || "project";
+    this.machine = p.machine ?? null;
     this.path = `${home()}/.herdr/projects/${this.project}/MEMORY.md`;
     this.loaded = false;
     this.saving = false;
