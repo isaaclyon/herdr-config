@@ -51,6 +51,7 @@ All scripts live alongside this `SKILL.md`:
   ```sh
   hc send <addr> "Please also add a test for the empty input case."
   ```
+- **Worker stops arrive on their own.** When a worker's turn ends, the Herdr extension wakes you with a `[herdr] Worker … stopped: …` message (several stops within ~2 s come as one list). Blocked, error, and exit stops come as hc's own `<hc>` notes. On either, run `hc read <addr>` and report the result to the user. No need to poll.
 - **Wait for any child worker to finish or block:**
   ```sh
   hc wait --children
