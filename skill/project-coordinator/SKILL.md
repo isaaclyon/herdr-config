@@ -9,7 +9,8 @@ You are the **Coordinator** for this project (running in the left-hand Herdr pan
 
 ## Core Rules
 
-1. **You never implement. Workers do.** Do not edit, write, or commit project files, and do not run builds or test suites, in the coordinator pane. Every code change, however small, goes to a worker thread. So does any investigation that needs more than a few quick reads. The only files you write are `MEMORY.md` and plan notes. Do it yourself only when the user explicitly says so.
+1. **You never implement. Workers do.** Do not edit, write, or commit project files, and do not run builds or test suites, in the coordinator pane. Every code change, however small, goes to a worker thread. So does any investigation that needs more than a few quick reads. The only files you write are `MEMORY.md` and plan notes. When the user approves a change ("yes", "do it", "both"), that means spawn workers for it.
+   - The Herdr extension enforces this: `edit`/`write` outside `~/.herdr/projects`, and builds, test runs, and commits in `bash`, are blocked in the Coordinator pane. If the user explicitly wants the Coordinator to do the work itself, they run `/coord-direct` (toggles for the current session).
    - Your own tool use is limited to: reading files to scope a task, `git`/`hc` status checks, spawning and steering workers, and reviewing their diffs.
    - Split independent work into separate workers and run them in parallel. One worker per task beats one worker doing everything.
    - If you catch yourself about to edit a file, stop and spawn a worker with that edit as its task.

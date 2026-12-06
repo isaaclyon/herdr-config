@@ -13,7 +13,7 @@ Personal [Herdr](https://github.com/herdr-dev) configuration, layouts, mods, and
   - `coord-memory` — Editor dialog for per-project `~/.herdr/projects/<project>/MEMORY.md` with a hard 150-line cap.
   - `coord-spawn` — Manual thread spawner dialog.
 - **`skill/project-coordinator/`** — Coordinator skill (`SKILL.md`) and helper scripts (`spawn-thread.sh`, `cleanup-thread.sh`, `memory.sh`) for managing isolated git worktree workers via `hc`.
-- **`extension/herdr-coordinator.ts`** — Tiny Pi extension that automatically enables Coordinator context when Herdr is in the `coordinator` layout (and stays a no-op outside it or inside worker threads).
+- **`extension/herdr-coordinator.ts`** — Tiny Pi extension that automatically enables Coordinator context when Herdr is in the `coordinator` layout (and stays a no-op outside it or inside worker threads). In the Coordinator pane it also blocks edits, builds, test runs, and commits so the work goes to worker threads; `/coord-direct` lifts the block for the current session.
 
 ## Install
 
