@@ -6,29 +6,13 @@ import {
   props,
   closeOverlay,
   exec,
-  layout,
   run,
   setShared,
   notify,
   theme,
-  home,
 } from "herdr";
 
 const THINKING_LEVELS = ["default", "low", "medium", "high", "xhigh"];
-
-function setNode(node, id, fn) {
-  if (!node) return false;
-  if (node.id === id) {
-    fn(node);
-    return true;
-  }
-  if (Array.isArray(node.children)) {
-    for (const c of node.children) {
-      if (setNode(c, id, fn)) return true;
-    }
-  }
-  return false;
-}
 
 export default class CoordSpawn extends View {
   init(_p, cx) {
@@ -117,19 +101,8 @@ export default class CoordSpawn extends View {
 
         closeOverlay(props().overlay);
         if (addr) {
-          setShared("coord.viewerTerminal", addr);
-          const cur = layout();
-          if (cur) {
-            const next = JSON.parse(JSON.stringify(cur));
-            setNode(next, "viewer-term", (n) => {
-              n.content = { terminal: addr };
-            });
-            setNode(next, "rhs", (n) => {
-              n.active = "viewer";
-            });
-            run("layout.set", { layout: next });
-          }
-          run("pane.focus", { terminal: addr });
+          setShared("coord.openThread", addr);
+          run("coord-bar.open-thread");
         }
         notify({ title: "Thread spawned", body: `${branch} · ${task}`, level: "info" });
       } catch (err) {

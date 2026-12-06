@@ -9,11 +9,9 @@ import {
   panes,
   terminals,
   agents,
-  layout,
   run,
   exec,
   theme,
-  home,
   setShared,
   openOverlay,
   checking,
@@ -62,38 +60,6 @@ function formatAge(sinceMs) {
   const hr = Math.floor(min / 60);
   if (hr < 24) return `${hr}h`;
   return `${Math.floor(hr / 24)}d`;
-}
-
-function setNode(node, id, fn) {
-  if (!node) return false;
-  if (node.id === id) {
-    fn(node);
-    return true;
-  }
-  if (Array.isArray(node.children)) {
-    for (const c of node.children) {
-      if (setNode(c, id, fn)) return true;
-    }
-  }
-  return false;
-}
-
-function openThreadInViewer(addr) {
-  setShared("coord.viewerTerminal", addr);
-  const current = layout();
-  if (current) {
-    const next = JSON.parse(JSON.stringify(current));
-    setNode(next, "viewer-term", (n) => {
-      n.content = { terminal: addr };
-    });
-    setNode(next, "rhs", (n) => {
-      n.active = "viewer";
-    });
-    run("layout.set", { layout: next });
-  } else {
-    run("layout.select", { stack: "rhs", child: "viewer" });
-  }
-  run("pane.focus", { terminal: addr });
 }
 
 function activeProjectContext() {
@@ -394,7 +360,10 @@ export default class CoordThreads extends View {
             .bg(t.background)
             .cursor_pointer()
             .hover((s) => s.bg(t.raised).border_color(t.accent))
-            .on_click(() => openThreadInViewer(term.address))
+            .on_click(() => {
+              setShared("coord.openThread", term.address);
+              run("coord-bar.open-thread");
+            })
             // Row 1: status glyph + title + elapsed time
             .child(
               h_flex()

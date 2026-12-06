@@ -14,10 +14,14 @@ import {
   home,
   readTextFile,
   openOverlay,
+  shared,
+  setShared,
+  notify,
   nextCommand,
   checking,
   window as win,
 } from "herdr";
+import { openThreadInViewer } from "./viewer.js";
 
 const MAX_MEMORY_LINES = 150;
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -107,11 +111,20 @@ export default class CoordBar extends View {
   }
 
   listenCommands(cx) {
-    cx.spawn(async () => {
+    cx.spawn(async (cx) => {
       while (true) {
         const cmd = await nextCommand();
         if (cmd === "pick-project") {
           this.openProjectPicker();
+        } else if (cmd === "open-thread") {
+          const addr = shared("coord.openThread");
+          if (!addr) continue;
+          setShared("coord.openThread", null);
+          try {
+            await openThreadInViewer(addr, cx);
+          } catch (err) {
+            notify({ title: "Could not open thread", body: String(err), level: "error" });
+          }
         }
       }
     });
