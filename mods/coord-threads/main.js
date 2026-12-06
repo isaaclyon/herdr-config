@@ -361,8 +361,8 @@ export default class CoordThreads extends View {
             .cursor_pointer()
             .hover((s) => s.bg(t.raised).border_color(t.accent))
             .on_click(() => {
-              setShared("coord.openThread", term.address);
-              run("coord-bar.open-thread");
+              setShared("coord.openThread", { addr: term.address, space: ctx.space.id });
+              run("layout.select", { stack: "rhs", child: "viewer" });
             })
             // Row 1: status glyph + title + elapsed time
             .child(

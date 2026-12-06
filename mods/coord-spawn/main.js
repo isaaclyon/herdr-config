@@ -6,6 +6,7 @@ import {
   props,
   closeOverlay,
   exec,
+  spaces,
   run,
   setShared,
   notify,
@@ -59,6 +60,7 @@ export default class CoordSpawn extends View {
       return;
     }
 
+    const space = spaces().find((s) => s.active)?.id;
     this.submitting = true;
     this.error = null;
     cx.notify();
@@ -100,9 +102,9 @@ export default class CoordSpawn extends View {
         }
 
         closeOverlay(props().overlay);
-        if (addr) {
-          setShared("coord.openThread", addr);
-          run("coord-bar.open-thread");
+        if (addr && space && spaces().find((s) => s.active)?.id === space) {
+          setShared("coord.openThread", { addr, space });
+          run("layout.select", { stack: "rhs", child: "viewer" });
         }
         notify({ title: "Thread spawned", body: `${branch} · ${task}`, level: "info" });
       } catch (err) {

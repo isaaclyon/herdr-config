@@ -16,6 +16,7 @@ import {
   theme,
   home,
 } from "herdr";
+import { openThreadInViewer, shownTerminal } from "./viewer.js";
 
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const STATUS_WORD = { working: "working", blocked: "needs you", done: "done", idle: "idle" };
@@ -53,7 +54,6 @@ export default class CoordViewerBar extends View {
         );
         if (r.code === 0) {
           notify({ title: "Thread cleaned up", body: `Removed ${addr} and its worktree.`, level: "info" });
-          setShared("coord.viewerTerminal", null);
           run("layout.select", { stack: "rhs", child: "threads" });
         } else {
           notify({
@@ -80,7 +80,23 @@ export default class CoordViewerBar extends View {
     }
     this.lastSpaceId = activeSpace?.id ?? null;
 
-    const addr = shared("coord.viewerTerminal");
+    const request = shared("coord.openThread");
+    if (request && !this.opening) {
+      this.opening = true;
+      cx.spawn(async (cx) => {
+        try {
+          setShared("coord.openThread", null);
+          await openThreadInViewer(request.addr, request.space, cx);
+        } catch (err) {
+          notify({ title: "Could not open thread", body: String(err), level: "error" });
+        } finally {
+          this.opening = false;
+          cx.notify();
+        }
+      });
+    }
+
+    const addr = shownTerminal();
     const term = addr ? terminals().find((x) => x.address === addr) : null;
     const agent = addr ? agents().find((a) => a.address === addr) : null;
     const st = agent?.status ?? term?.status ?? (term?.state === "finished" ? "done" : null);
