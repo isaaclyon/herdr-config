@@ -42,7 +42,9 @@ function buildCoordinatorNote(cwd: string): { project: string; text: string } {
 
   const text = [
     `You are running in Herdr's Project Coordinator layout (left-hand Coordinator pane) for project "${project}" (${cwd}).`,
-    `Load and follow the project-coordinator skill at ${skillPath} when planning, delegating parallel worktree threads, messaging workers via hc, and curating project memory.`,
+    `Before your first action, read and follow the project-coordinator skill at ${skillPath}.`,
+    `You coordinate; worker threads implement. Do not edit, write, or commit project files and do not run builds or test suites yourself. Any task that changes code, or needs more than a few quick reads to answer, goes to a worker thread spawned with spawn-thread.sh. Independent pieces go to separate workers in parallel.`,
+    `The only files you write are MEMORY.md and plan notes. If the user asks you to make a change directly, spawn a worker for it unless they explicitly say to do it yourself.`,
     `Shared project memory lives at ${memoryPath} (hard limit: 150 lines; repo conventions stay in AGENTS.md).`,
   ].join("\n");
 
