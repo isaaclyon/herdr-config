@@ -35,6 +35,7 @@ export default class CoordSpawn extends View {
     this.project = p?.project || "project";
     this.repo = p?.repo || "";
     this.parent = p?.parent || "";
+    this.machine = p?.machine ?? null;
     this.thinking = "default";
     this.submitting = false;
     this.error = null;
@@ -77,7 +78,10 @@ export default class CoordSpawn extends View {
     this.error = null;
     cx.notify();
 
-    const script = `${home()}/.pi/agent/skills/project-coordinator/spawn-thread.sh`;
+    const localParent =
+      this.machine && this.parent && this.parent.startsWith(`${this.machine}/`)
+        ? this.parent.slice(this.machine.length + 1)
+        : this.parent;
     const args = [
       "--project", this.project,
       "--repo", this.repo,
@@ -86,12 +90,16 @@ export default class CoordSpawn extends View {
     ];
     if (model) args.push("--model", model);
     if (this.thinking !== "default") args.push("--thinking", this.thinking);
-    if (this.parent) args.push("--parent", this.parent);
+    if (localParent) args.push("--parent", localParent);
     if (prompt) args.push("--prompt", prompt);
 
     cx.spawn(async (cx) => {
       try {
-        const r = await exec(script, args, { timeout: 30000 });
+        const r = await exec(
+          "sh",
+          ["-lc", 'exec "$HOME/.pi/agent/skills/project-coordinator/spawn-thread.sh" "$@"', "_", ...args],
+          { ...(this.machine ? { on: this.machine } : {}), timeout: 30000 },
+        );
         if (r.code !== 0) {
           this.error = (r.stderr || r.stdout || "Failed to spawn thread.").trim();
           this.submitting = false;
@@ -102,6 +110,9 @@ export default class CoordSpawn extends View {
         try {
           addr = JSON.parse(r.stdout).address ?? null;
         } catch {}
+        if (addr && this.machine && !addr.includes("/")) {
+          addr = `${this.machine}/${addr}`;
+        }
 
         closeOverlay(props().overlay);
         if (addr) {
@@ -179,7 +190,13 @@ export default class CoordSpawn extends View {
       .child(
         h_flex()
           .items_center()
-          .child(div().flex_1().text_size(15).font_semibold().child("New Worker Thread"))
+          .child(
+            div()
+              .flex_1()
+              .text_size(15)
+              .font_semibold()
+              .child(this.machine ? `New Worker Thread · ${this.machine}` : "New Worker Thread"),
+          )
           .child(div().text_size(11).text_color(t.dim).child("Esc")),
       )
       .child(fieldLabel("Branch (creates git worktree)"))

@@ -24,6 +24,7 @@ function countLines(text) {
 export default class CoordMemory extends View {
   init(p, cx) {
     this.project = p?.project || "project";
+    this.machine = p?.machine ?? null;
     this.path = `${home()}/.herdr/projects/${this.project}/MEMORY.md`;
     this.loaded = false;
     this.saving = false;
@@ -45,7 +46,18 @@ export default class CoordMemory extends View {
     if (checking()) return;
     cx.spawn(async (cx) => {
       try {
-        const existing = await readTextFile(this.path);
+        let existing = null;
+        if (this.machine) {
+          const r = await exec(
+            "sh",
+            ["-lc", 'f="$HOME/.herdr/projects/$1/MEMORY.md"; if [ -f "$f" ]; then printf "1\\n"; cat "$f"; else printf "0\\n"; fi', "_", this.project],
+            { on: this.machine, timeout: 10000 },
+          );
+          if (r.code !== 0) throw new Error((r.stderr || r.stdout || "Failed to read remote MEMORY.md").trim());
+          if (r.stdout.startsWith("1\n")) existing = r.stdout.slice(2);
+        } else {
+          existing = await readTextFile(this.path);
+        }
         this.original = existing;
         this.text =
           existing ??
@@ -73,11 +85,21 @@ export default class CoordMemory extends View {
 
     cx.spawn(async (cx) => {
       try {
-        // Ensure parent directory exists
-        const dir = `${home()}/.herdr/projects/${this.project}`;
-        await exec("mkdir", ["-p", dir]);
-        await writeTextFile(this.path, this.text, this.original);
-        notify({ title: "Saved MEMORY.md", body: `${this.project} (${lines}/${MAX_LINES} lines)`, level: "info" });
+        if (this.machine) {
+          const r = await exec(
+            "sh",
+            ["-lc", 'dir="$HOME/.herdr/projects/$1"; mkdir -p "$dir"; printf "%s" "$2" > "$dir/MEMORY.md"', "_", this.project, this.text],
+            { on: this.machine, timeout: 10000 },
+          );
+          if (r.code !== 0) throw new Error((r.stderr || r.stdout || "Failed to write remote MEMORY.md").trim());
+        } else {
+          // Ensure parent directory exists
+          const dir = `${home()}/.herdr/projects/${this.project}`;
+          await exec("mkdir", ["-p", dir]);
+          await writeTextFile(this.path, this.text, this.original);
+        }
+        const where = this.machine ? `${this.project} @ ${this.machine}` : this.project;
+        notify({ title: "Saved MEMORY.md", body: `${where} (${lines}/${MAX_LINES} lines)`, level: "info" });
         closeOverlay(props().overlay);
       } catch (err) {
         this.error = `Save failed: ${err}`;
@@ -130,7 +152,13 @@ export default class CoordMemory extends View {
         h_flex()
           .items_center()
           .gap(8)
-          .child(div().flex_1().text_size(15).font_semibold().child(`MEMORY.md · ${this.project}`))
+          .child(
+            div()
+              .flex_1()
+              .text_size(15)
+              .font_semibold()
+              .child(this.machine ? `MEMORY.md · ${this.project} · ${this.machine}` : `MEMORY.md · ${this.project}`),
+          )
           .child(
             div()
               .px(8)

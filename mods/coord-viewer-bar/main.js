@@ -40,11 +40,17 @@ export default class CoordViewerBar extends View {
     if (this.cleaning || !addr) return;
     this.cleaning = true;
     cx.notify();
-    const script = `${home()}/.pi/agent/skills/project-coordinator/cleanup-thread.sh`;
-    const args = force ? [addr, "--force"] : [addr];
+    const slash = addr.indexOf("/");
+    const machine = slash > 0 ? addr.slice(0, slash) : null;
+    const localAddr = machine ? addr.slice(slash + 1) : addr;
+    const args = force ? [localAddr, "--force"] : [localAddr];
     cx.spawn(async (cx) => {
       try {
-        const r = await exec(script, args);
+        const r = await exec(
+          "sh",
+          ["-lc", 'exec "$HOME/.pi/agent/skills/project-coordinator/cleanup-thread.sh" "$@"', "_", ...args],
+          { ...(machine ? { on: machine } : {}), timeout: 30000 },
+        );
         if (r.code === 0) {
           notify({ title: "Thread cleaned up", body: `Removed ${addr} and its worktree.`, level: "info" });
           setShared("coord.viewerTerminal", null);

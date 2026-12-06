@@ -9,6 +9,7 @@ import {
   panes,
   terminals,
   run,
+  exec,
   theme,
   home,
   readTextFile,
@@ -34,21 +35,25 @@ function own(el) {
     .on_mouse_down("right", (_e, cx) => cx.stop_propagation());
 }
 
-function shortPath(p) {
+function shortPath(p, machine) {
   if (!p) return "";
+  if (machine) {
+    return p.replace(/^\/(?:home|Users)\/[^/]+(?=\/|$)/, "~");
+  }
   const h = home();
   return p === h ? "~" : p.startsWith(h + "/") ? "~" + p.slice(h.length) : p;
 }
 
 function activeSpaceInfo() {
   const space = spaces().find((s) => s.active) ?? spaces()[0] ?? null;
-  if (!space) return { space: null, project: "", repo: null, branch: null, hasCoordinator: false, coordAddr: null };
+  if (!space) return { space: null, machine: null, project: "", repo: null, branch: null, hasCoordinator: false, coordAddr: null };
   const tabIds = new Set((space.tabs ?? []).map((t) => t.id));
   const spacePanes = panes().filter((p) => tabIds.has(p.tab));
   const activeTab = space.tabs?.find((t) => t.active) ?? space.tabs?.[0] ?? null;
   const activeTabPanes = activeTab ? spacePanes.filter((p) => p.tab === activeTab.id) : [];
   const lead = activeTabPanes.find((p) => p.focused) ?? activeTabPanes[0] ?? spacePanes[0] ?? null;
 
+  const machine = space.machine ?? null;
   const repo = lead?.cwd || space.folder || null;
   const branch = lead?.branch || space.branch || null;
   const project = slugify(space.name || (repo ? repo.split("/").pop() : "project"));
@@ -64,6 +69,7 @@ function activeSpaceInfo() {
 
   return {
     space,
+    machine,
     project,
     repo,
     branch,
@@ -74,7 +80,7 @@ function activeSpaceInfo() {
 
 export default class CoordBar extends View {
   init(_props, cx) {
-    this.memProject = null;
+    this.memKey = null;
     this.memLines = 0;
     this.memExists = false;
     if (checking()) return;
@@ -102,13 +108,27 @@ export default class CoordBar extends View {
   }
 
   refreshMemory(cx) {
-    const { project } = activeSpaceInfo();
+    const { project, machine } = activeSpaceInfo();
     if (!project) return;
-    this.memProject = project;
-    const path = `${home()}/.herdr/projects/${project}/MEMORY.md`;
+    const key = `${machine || ""}:${project}`;
+    this.memKey = key;
     cx.spawn(async (cx) => {
       try {
-        const text = await readTextFile(path);
+        let text = null;
+        if (machine) {
+          const r = await exec(
+            "sh",
+            ["-lc", 'f="$HOME/.herdr/projects/$1/MEMORY.md"; if [ -f "$f" ]; then printf "1\\n"; cat "$f"; else printf "0\\n"; fi', "_", project],
+            { on: machine, timeout: 8000 },
+          );
+          if (r.code === 0 && r.stdout.startsWith("1\n")) {
+            text = r.stdout.slice(2);
+          }
+        } else {
+          const path = `${home()}/.herdr/projects/${project}/MEMORY.md`;
+          text = await readTextFile(path);
+        }
+        if (this.memKey !== key) return;
         if (text === null) {
           this.memExists = false;
           this.memLines = 0;
@@ -117,6 +137,7 @@ export default class CoordBar extends View {
           this.memLines = text.length === 0 ? 0 : text.replace(/\n$/, "").split("\n").length;
         }
       } catch {
+        if (this.memKey !== key) return;
         this.memExists = false;
         this.memLines = 0;
       }
@@ -126,8 +147,7 @@ export default class CoordBar extends View {
 
   launchCoordinator(info) {
     if (!info.space) return;
-    const skillPath = `${home()}/.pi/agent/skills/project-coordinator`;
-    const argv = ["pi-bolt", "--skill", skillPath, "--name", `coord-${info.project}`];
+    const argv = ["env", "HERDR_COORDINATOR=1", "pi-bolt", "--name", `coord-${info.project}`];
     run("tab.new", {
       space: info.space.id,
       name: "Coordinator",
@@ -136,13 +156,13 @@ export default class CoordBar extends View {
     });
   }
 
-  openMemory(project) {
+  openMemory(info) {
     openOverlay({
       mod: "coord-memory",
       kind: "dialog",
       width: 700,
       height: 540,
-      props: { project },
+      props: { project: info.project, machine: info.machine },
     });
   }
 
@@ -156,6 +176,7 @@ export default class CoordBar extends View {
         project: info.project,
         repo: info.repo,
         parent: info.coordAddr,
+        machine: info.machine,
       },
     });
   }
@@ -168,7 +189,8 @@ export default class CoordBar extends View {
       return h_flex().size_full().items_center().px(12).text_size(13).text_color(t.muted).child("No project space");
     }
 
-    if (!checking() && this.memProject !== info.project) {
+    const memKey = `${info.machine || ""}:${info.project}`;
+    if (!checking() && this.memKey !== memKey) {
       this.refreshMemory(cx);
     }
 
@@ -246,6 +268,19 @@ export default class CoordBar extends View {
             .gap(6)
             .items_center()
             .text_size(12)
+            .when(Boolean(info.machine), (m) =>
+              m.child(
+                div()
+                  .flex_none()
+                  .px(7)
+                  .py(2)
+                  .rounded(6)
+                  .border_1()
+                  .border_color(t.border)
+                  .text_color(t.dim)
+                  .child(info.machine),
+              ),
+            )
             .when(Boolean(info.branch), (b) =>
               b.child(
                 div()
@@ -259,7 +294,7 @@ export default class CoordBar extends View {
               ),
             )
             .when(Boolean(info.repo), (r) =>
-              r.child(div().truncate().text_color(t.dim).child(shortPath(info.repo))),
+              r.child(div().truncate().text_color(t.dim).child(shortPath(info.repo, info.machine))),
             ),
         ),
       )
@@ -285,7 +320,7 @@ export default class CoordBar extends View {
           .text_color(memColor)
           .cursor_pointer()
           .hover((s) => s.bg(t.raised).text_color(t.foreground))
-          .on_click(() => this.openMemory(info.project))
+          .on_click(() => this.openMemory(info))
           .child(div().font_medium().child("MEMORY"))
           .child(div().text_color(memOver ? t.blocked : t.dim).child(`${this.memLines}/${MAX_MEMORY_LINES}`)),
       )

@@ -17,11 +17,19 @@ Personal [Herdr](https://github.com/herdr-dev) configuration, layouts, mods, and
 
 ## Install
 
+Local machine (Herdr GUI + skill + Pi extension):
+
 ```bash
 ./install.sh
 ```
 
-This copies `layouts/coordinator.json` into `~/.config/herdr-app/layouts/` and symlinks the mods, skill, and Pi extension into place so edits hot-reload immediately.
+Remote machine (headless — skill + Pi extension only):
+
+```bash
+./install.sh --remote
+```
+
+This copies `layouts/coordinator.json` into `~/.config/herdr-app/layouts/` (local only) and symlinks the mods, skill, and Pi extension into place so edits hot-reload immediately.
 
 Optional keybinding in `~/.config/herdr-app/keys.json` under `"layout:coordinator"`:
 

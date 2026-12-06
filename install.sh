@@ -1,32 +1,49 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+REMOTE_ONLY=0
+for arg in "$@"; do
+  case "$arg" in
+    --remote|--headless) REMOTE_ONLY=1 ;;
+    -h|--help)
+      echo "Usage: $0 [--remote|--headless]" >&2
+      echo "  --remote, --headless  Only install the skill and Pi extension (skip Herdr GUI layout/mods)" >&2
+      exit 0
+      ;;
+    *) echo "Unknown argument: $arg" >&2; exit 2 ;;
+  esac
+done
+
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HERDR_APP_HOME="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 PI_SKILLS_DIR="${PI_SKILLS_DIR:-$HOME/.pi/agent/skills}"
 AGENTS_SKILLS_DIR="${AGENTS_SKILLS_DIR:-$HOME/.agents/skills}"
 PI_EXTENSIONS_DIR="${PI_EXTENSIONS_DIR:-$HOME/.pi/agent/extensions}"
 
-mkdir -p "$HERDR_APP_HOME/layouts" "$HERDR_APP_HOME/mods" "$PI_SKILLS_DIR" "$AGENTS_SKILLS_DIR" "$PI_EXTENSIONS_DIR"
+mkdir -p "$PI_SKILLS_DIR" "$AGENTS_SKILLS_DIR" "$PI_EXTENSIONS_DIR"
 
-# Copy layout JSON (personal layouts are written to by layout.set; copying keeps this repo clean)
-cp "$REPO_DIR/layouts/coordinator.json" "$HERDR_APP_HOME/layouts/coordinator.json"
-echo "Installed layout -> $HERDR_APP_HOME/layouts/coordinator.json"
+if (( ! REMOTE_ONLY )); then
+  mkdir -p "$HERDR_APP_HOME/layouts" "$HERDR_APP_HOME/mods"
 
-# Symlink mods so edits in this repo hot-reload in Herdr immediately
-for mod_dir in "$REPO_DIR"/mods/*; do
-  [[ -d "$mod_dir" ]] || continue
-  name="$(basename "$mod_dir")"
-  target="$HERDR_APP_HOME/mods/$name"
-  if [[ -L "$target" ]]; then
-    rm "$target"
-  elif [[ -e "$target" ]]; then
-    echo "Warning: $target already exists and is not a symlink; skipping." >&2
-    continue
-  fi
-  ln -s "$mod_dir" "$target"
-  echo "Linked mod       -> $target"
-done
+  # Copy layout JSON (personal layouts are written to by layout.set; copying keeps this repo clean)
+  cp "$REPO_DIR/layouts/coordinator.json" "$HERDR_APP_HOME/layouts/coordinator.json"
+  echo "Installed layout -> $HERDR_APP_HOME/layouts/coordinator.json"
+
+  # Symlink mods so edits in this repo hot-reload in Herdr immediately
+  for mod_dir in "$REPO_DIR"/mods/*; do
+    [[ -d "$mod_dir" ]] || continue
+    name="$(basename "$mod_dir")"
+    target="$HERDR_APP_HOME/mods/$name"
+    if [[ -L "$target" ]]; then
+      rm "$target"
+    elif [[ -e "$target" ]]; then
+      echo "Warning: $target already exists and is not a symlink; skipping." >&2
+      continue
+    fi
+    ln -s "$mod_dir" "$target"
+    echo "Linked mod       -> $target"
+  done
+fi
 
 # Symlink project-coordinator skill
 skill_target="$PI_SKILLS_DIR/project-coordinator"

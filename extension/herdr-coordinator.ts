@@ -11,6 +11,10 @@ function slugify(s: string): string {
 }
 
 function isCoordinatorLayoutActive(): boolean {
+  // Explicit opt-in (set by Herdr's "Start Coordinator" on both local and remote machines)
+  if (process.env.HERDR_COORDINATOR === "1") {
+    return true;
+  }
   const appHome = process.env.HERDR_APP_HOME || path.join(os.homedir(), ".config", "herdr-app");
   const sharedPath = path.join(appHome, "shared.json");
   try {

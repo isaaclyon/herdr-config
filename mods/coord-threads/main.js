@@ -89,7 +89,7 @@ function openThreadInViewer(addr) {
 function activeProjectContext() {
   const space = spaces().find((s) => s.active) ?? spaces()[0] ?? null;
   if (!space) {
-    return { space: null, project: "", repo: null, coordAddr: null, hasCoordinator: false, paneAddrs: new Set() };
+    return { space: null, machine: null, project: "", repo: null, coordAddr: null, hasCoordinator: false, paneAddrs: new Set() };
   }
   const tabIds = new Set((space.tabs ?? []).map((t) => t.id));
   const spacePanes = panes().filter((p) => tabIds.has(p.tab));
@@ -97,6 +97,7 @@ function activeProjectContext() {
   const activeTab = space.tabs?.find((t) => t.active) ?? space.tabs?.[0] ?? null;
   const activeTabPanes = activeTab ? spacePanes.filter((p) => p.tab === activeTab.id) : [];
   const lead = activeTabPanes.find((p) => p.focused) ?? activeTabPanes[0] ?? spacePanes[0] ?? null;
+  const machine = space.machine ?? null;
   const repo = lead?.cwd || space.folder || null;
   const project = slugify(space.name || (repo ? repo.split("/").pop() : "project"));
 
@@ -110,12 +111,19 @@ function activeProjectContext() {
 
   return {
     space,
+    machine,
     project,
     repo,
     coordAddr: coordPane?.terminal ?? lead?.terminal ?? null,
     hasCoordinator: Boolean(coordPane),
     paneAddrs,
   };
+}
+
+function sameMachine(address, machine) {
+  if (!address) return false;
+  if (machine) return address.startsWith(`${machine}/`);
+  return !address.includes("/");
 }
 
 function classifyStatus(term, agent) {
@@ -140,16 +148,18 @@ export default class CoordThreads extends View {
   }
 
   refreshPRs(cx) {
-    const { repo } = activeProjectContext();
+    const { repo, machine } = activeProjectContext();
     if (!repo) return;
-    this.lastRepo = repo;
+    const repoKey = `${machine || ""}:${repo}`;
+    this.lastRepo = repoKey;
     cx.spawn(async (cx) => {
       try {
         const r = await exec(
           "gh",
           ["pr", "list", "--state", "open", "--limit", "50", "--json", "headRefName,number,isDraft,url"],
-          { cwd: repo, timeout: 8000 },
+          { cwd: repo, ...(machine ? { on: machine } : {}), timeout: 8000 },
         );
+        if (this.lastRepo !== repoKey) return;
         if (r.code === 0 && r.stdout.trim()) {
           const list = JSON.parse(r.stdout);
           const map = {};
@@ -167,12 +177,11 @@ export default class CoordThreads extends View {
 
   launchCoordinator(ctx) {
     if (!ctx.space) return;
-    const skillPath = `${home()}/.pi/agent/skills/project-coordinator`;
     run("tab.new", {
       space: ctx.space.id,
       name: "Coordinator",
       ...(ctx.repo ? { folder: ctx.repo } : {}),
-      argv: ["pi-bolt", "--skill", skillPath, "--name", `coord-${ctx.project}`],
+      argv: ["env", "HERDR_COORDINATOR=1", "pi-bolt", "--name", `coord-${ctx.project}`],
     });
   }
 
@@ -186,6 +195,7 @@ export default class CoordThreads extends View {
         project: ctx.project,
         repo: ctx.repo,
         parent: ctx.coordAddr,
+        machine: ctx.machine,
       },
     });
   }
@@ -193,7 +203,8 @@ export default class CoordThreads extends View {
   render(cx) {
     const t = theme();
     const ctx = activeProjectContext();
-    if (!checking() && ctx.repo && this.lastRepo !== ctx.repo) {
+    const repoKey = ctx.repo ? `${ctx.machine || ""}:${ctx.repo}` : null;
+    if (!checking() && repoKey && this.lastRepo !== repoKey) {
       this.prsByBranch = {};
       this.refreshPRs(cx);
     }
@@ -201,10 +212,11 @@ export default class CoordThreads extends View {
     const allAgents = new Map(agents().map((a) => [a.address, a]));
     const allTerms = terminals();
 
-    // Find all worker threads for this project:
+    // Find all worker threads for this project on the same machine:
     // 1. Explicitly labeled project=<slug> (role=worker or not a pane in this space)
     // 2. Or any child terminal whose parent is one of this space's panes (and not itself a pane)
     const workers = allTerms.filter((term) => {
+      if (!sameMachine(term.address, ctx.machine)) return false;
       const labels = term.labels ?? {};
       if (labels.project && labels.project === ctx.project) {
         if (labels.role === "worker") return true;
