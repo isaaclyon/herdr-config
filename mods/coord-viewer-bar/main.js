@@ -74,13 +74,14 @@ export default class CoordViewerBar extends View {
   render(cx) {
     const t = theme();
     const activeSpace = spaces().find((s) => s.active) ?? null;
-    if (activeSpace && this.lastSpaceId && this.lastSpaceId !== activeSpace.id) {
-      // Switched project: return RHS to thread list for the new project.
-      run("layout.select", { stack: "rhs", child: "threads" });
+    const pending = shared("coord.openThread");
+    const request = pending?.space === activeSpace?.id ? pending : null;
+    if (!request && activeSpace && this.lastSpaceId && this.lastSpaceId !== activeSpace.id) {
+      // A worker request for the new project can bring this bar back into view.
+      this.back();
     }
     this.lastSpaceId = activeSpace?.id ?? null;
 
-    const request = shared("coord.openThread");
     if (request && !this.opening) {
       this.opening = true;
       cx.spawn(async (cx) => {
@@ -88,6 +89,7 @@ export default class CoordViewerBar extends View {
           setShared("coord.openThread", null);
           await openThreadInViewer(request.addr, request.space, cx);
         } catch (err) {
+          if (spaces().find((s) => s.active)?.id === request.space) this.back();
           notify({ title: "Could not open thread", body: String(err), level: "error" });
         } finally {
           this.opening = false;
@@ -96,12 +98,13 @@ export default class CoordViewerBar extends View {
       });
     }
 
-    const addr = shownTerminal();
+    const opening = Boolean(request || this.opening);
+    const addr = opening ? null : shownTerminal();
     const term = addr ? terminals().find((x) => x.address === addr) : null;
     const agent = addr ? agents().find((a) => a.address === addr) : null;
     const st = agent?.status ?? term?.status ?? (term?.state === "finished" ? "done" : null);
     const labels = term?.labels ?? {};
-    const title = labels.task || term?.name || addr || "Thread";
+    const title = opening ? "Opening thread…" : labels.task || term?.name || addr || "Thread";
     const branch = labels.branch || null;
     const model = shortModel(labels.model);
     const thinking = labels.thinking || "";

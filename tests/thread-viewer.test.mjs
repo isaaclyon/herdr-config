@@ -3,25 +3,38 @@ import { registerHooks } from "node:module";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+const mocks = {
+  herdr: `export const { appHome, layout, readTextFile, run, shared, spaces, writeTextFile,
+    terminals, agents, panes, setShared, exec, notify, theme, home } = globalThis.herdr;`,
+  "gpui-kit": "export class View {} export const div = globalThis.testElement;",
+  "gpui-base": "export const h_flex = globalThis.testElement;",
+};
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    return specifier === "herdr"
-      ? { url: "mock:herdr", shortCircuit: true }
+    return Object.hasOwn(mocks, specifier)
+      ? { url: `mock:${specifier}`, shortCircuit: true }
       : nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
-    if (url !== "mock:herdr") return nextLoad(url, context);
-    return {
-      format: "module", shortCircuit: true,
-      source: `export const { appHome, layout, readTextFile, run, shared, spaces, writeTextFile } = globalThis.herdr;`,
-    };
+    return url.startsWith("mock:")
+      ? { format: "module", shortCircuit: true, source: mocks[url.slice(5)] }
+      : nextLoad(url, context);
   },
 });
 
 const source = readFileSync(new URL("../layouts/coordinator.json", import.meta.url), "utf8");
 const addr = "remote-host/t7";
 const space = "remote-host/project-space";
-let raw, loaded, calls, activeSpace;
+let raw, loaded, calls, activeSpace, request;
+const elementIds = [];
+globalThis.testElement = () => {
+  const el = new Proxy({}, { get(_target, key) {
+    if (key === "id") return (id) => { elementIds.push(id); return el; };
+    if (key === "when") return (cond, f) => cond ? f(el) : el;
+    return () => el;
+  } });
+  return el;
+};
 const rhs = (tree) => tree.children[1].children[1];
 const viewer = (tree) => rhs(tree).children[1];
 const terminal = (tree) => viewer(tree).children.find((node) => node.id === "viewer-term");
@@ -38,7 +51,11 @@ globalThis.herdr = {
     assert.equal(terminal(loaded)?.content.terminal, addr, "do not select or focus an unloaded terminal");
     calls.push([name, args]);
   },
-  shared: () => "coordinator",
+  shared: (key) => key === "coord.openThread" ? request : "coordinator",
+  theme: () => ({}),
+  terminals: () => [{ address: "remote-host/t6", state: "live" }],
+  agents: () => [],
+  panes: () => [],
   spaces: () => [{ active: true, id: activeSpace }],
   writeTextFile: async (_path, text, expected) => {
     assert.equal(expected, raw);
@@ -99,4 +116,26 @@ test("does not take focus after a project switch during reload", async () => {
 
   await openThreadInViewer(addr, space, switching);
   assert.deepEqual(calls, []);
+});
+
+test("honors an open request from the new project without showing stale controls", async () => {
+  const { default: ViewerBar } = await import("../mods/coord-viewer-bar/main.js");
+  loaded = JSON.parse(source);
+  rhs(loaded).active = "viewer";
+  terminal(loaded).content = { terminal: "remote-host/t6" };
+  activeSpace = space;
+  request = { addr, space };
+  const bar = new ViewerBar();
+  bar.init();
+  bar.lastSpaceId = "other-project";
+  calls = [];
+  let spawned = false;
+
+  bar.render({ spawn() { spawned = true; } });
+
+  assert.equal(spawned, true);
+  assert.deepEqual(calls, [], "do not return to the thread list for a valid request");
+  assert.ok(elementIds.includes("cvb-back"));
+  assert.ok(!elementIds.includes("cvb-cleanup"));
+  assert.ok(!elementIds.includes("cvb-keep"));
 });
