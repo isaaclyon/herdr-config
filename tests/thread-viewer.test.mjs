@@ -103,6 +103,19 @@ test("does not focus the thread if Herdr never loads the updated layout", async 
   assert.deepEqual(calls, []);
 });
 
+test("reopens a remembered thread without taking focus", async () => {
+  const { openThreadInViewer, shownTerminal } = await import("../mods/coord-viewer-bar/viewer.js");
+  loaded = JSON.parse(source);
+  rhs(loaded).active = "viewer";
+  activeSpace = space;
+  raw = JSON.stringify(loaded);
+  calls = [];
+
+  await openThreadInViewer(addr, space, cx, { focus: false });
+  assert.equal(shownTerminal(), addr);
+  assert.deepEqual(calls, []);
+});
+
 test("does not take focus after a project switch during reload", async () => {
   const { openThreadInViewer } = await import("../mods/coord-viewer-bar/viewer.js");
   loaded = JSON.parse(source);
@@ -127,7 +140,6 @@ test("honors an open request from the new project without showing stale controls
   request = { addr, space };
   const bar = new ViewerBar();
   bar.init();
-  bar.lastSpaceId = "other-project";
   calls = [];
   let spawned = false;
 

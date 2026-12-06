@@ -30,7 +30,6 @@ function shortModel(m) {
 export default class CoordViewerBar extends View {
   init() {
     this.cleaning = false;
-    this.lastSpaceId = null;
   }
 
   back() {
@@ -76,18 +75,14 @@ export default class CoordViewerBar extends View {
     const activeSpace = spaces().find((s) => s.active) ?? null;
     const pending = shared("coord.openThread");
     const request = pending?.space === activeSpace?.id ? pending : null;
-    if (!request && activeSpace && this.lastSpaceId && this.lastSpaceId !== activeSpace.id) {
-      // A worker request for the new project can bring this bar back into view.
-      this.back();
-    }
-    this.lastSpaceId = activeSpace?.id ?? null;
+    // coord-bar (thread-memory.js) switches rhs when the project changes.
 
     if (request && !this.opening) {
       this.opening = true;
       cx.spawn(async (cx) => {
         try {
           setShared("coord.openThread", null);
-          await openThreadInViewer(request.addr, request.space, cx);
+          await openThreadInViewer(request.addr, request.space, cx, { focus: !request.restore });
         } catch (err) {
           if (spaces().find((s) => s.active)?.id === request.space) this.back();
           notify({ title: "Could not open thread", body: String(err), level: "error" });

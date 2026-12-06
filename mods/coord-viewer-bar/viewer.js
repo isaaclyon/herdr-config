@@ -14,7 +14,7 @@ export function shownTerminal() {
   return find(layout(), "viewer-term")?.content?.terminal;
 }
 
-export async function openThreadInViewer(addr, space, cx) {
+export async function openThreadInViewer(addr, space, cx, { focus = true } = {}) {
   const name = shared("layout");
   const stillViewing = () =>
     shared("layout") === name &&
@@ -50,5 +50,5 @@ export async function openThreadInViewer(addr, space, cx) {
     await new Promise((resolve) => cx.timer.after(100, () => resolve()));
   }
 
-  run("pane.focus", { terminal: addr });
+  if (focus) run("pane.focus", { terminal: addr });
 }
