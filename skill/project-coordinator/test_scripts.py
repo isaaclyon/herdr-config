@@ -57,7 +57,7 @@ class ProjectCoordinatorScriptsTest(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def test_memory_hard_300_line_limit(self) -> None:
+    def test_memory_hard_150_line_limit(self) -> None:
         init = subprocess.run(
             [str(SKILL_DIR / "memory.sh"), "init", "Demo Project"],
             env=self.env,
@@ -75,10 +75,10 @@ class ProjectCoordinatorScriptsTest(unittest.TestCase):
             text=True,
         )
         self.assertEqual(ok.returncode, 0)
-        self.assertIn("/300", ok.stdout)
+        self.assertIn("/150", ok.stdout)
 
-        # Exactly 300 lines passes
-        mem_path.write_text("line\n" * 300, encoding="utf-8")
+        # Exactly 150 lines passes
+        mem_path.write_text("line\n" * 150, encoding="utf-8")
         exact = subprocess.run(
             [str(SKILL_DIR / "memory.sh"), "check", "Demo Project"],
             env=self.env,
@@ -86,10 +86,10 @@ class ProjectCoordinatorScriptsTest(unittest.TestCase):
             text=True,
         )
         self.assertEqual(exact.returncode, 0)
-        self.assertEqual(exact.stdout.strip(), "300/300")
+        self.assertEqual(exact.stdout.strip(), "150/150")
 
-        # 301 lines fails
-        mem_path.write_text("line\n" * 301, encoding="utf-8")
+        # 151 lines fails
+        mem_path.write_text("line\n" * 151, encoding="utf-8")
         over = subprocess.run(
             [str(SKILL_DIR / "memory.sh"), "check", "Demo Project"],
             env=self.env,
@@ -97,7 +97,7 @@ class ProjectCoordinatorScriptsTest(unittest.TestCase):
             text=True,
         )
         self.assertNotEqual(over.returncode, 0)
-        self.assertIn("hard limit: 300", over.stderr)
+        self.assertIn("hard limit: 150", over.stderr)
 
     def test_spawn_thread_creates_worktree_and_passes_flags(self) -> None:
         write_fake_hc(self.bin_dir, self.hc_log)
@@ -144,11 +144,11 @@ class ProjectCoordinatorScriptsTest(unittest.TestCase):
         self.assertIn("--append-system-prompt", pi_args)
         self.assertEqual(pi_args[-1], "Implement OAuth login and tests.")
 
-    def test_spawn_refuses_when_memory_over_300_lines(self) -> None:
+    def test_spawn_refuses_when_memory_over_150_lines(self) -> None:
         write_fake_hc(self.bin_dir, self.hc_log)
         mem_dir = self.projects_dir / "demo-project"
         mem_dir.mkdir(parents=True)
-        (mem_dir / "MEMORY.md").write_text("x\n" * 305, encoding="utf-8")
+        (mem_dir / "MEMORY.md").write_text("x\n" * 155, encoding="utf-8")
 
         res = subprocess.run(
             [
@@ -163,7 +163,7 @@ class ProjectCoordinatorScriptsTest(unittest.TestCase):
             text=True,
         )
         self.assertNotEqual(res.returncode, 0)
-        self.assertIn("hard limit: 300", res.stderr)
+        self.assertIn("hard limit: 150", res.stderr)
         self.assertFalse(self.hc_log.exists())
         self.assertFalse((self.worktrees_dir / "demo-repo" / "feat-blocked").exists())
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-MAX_LINES=300
+MAX_LINES=150
 PROJECTS_DIR="${HERDR_PROJECTS_DIR:-$HOME/.herdr/projects}"
 
 usage() {
@@ -9,7 +9,7 @@ usage() {
 Usage:
   memory.sh path <project>     Print path to MEMORY.md
   memory.sh init <project>     Create MEMORY.md with skeleton if missing
-  memory.sh check <project>    Verify MEMORY.md is <= 300 lines (exits 1 if over)
+  memory.sh check <project>    Verify MEMORY.md is <= 150 lines (exits 1 if over)
   memory.sh count <project>    Print current line count
 EOF
   exit 2

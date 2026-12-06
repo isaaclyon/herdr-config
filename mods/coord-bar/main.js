@@ -19,7 +19,7 @@ import {
   window as win,
 } from "herdr";
 
-const MAX_MEMORY_LINES = 300;
+const MAX_MEMORY_LINES = 150;
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
 function slugify(s) {
@@ -207,7 +207,7 @@ export default class CoordBar extends View {
     const st = info.space.status;
     const dotColor = st && st !== "idle" ? t[st] ?? t.dim : null;
     const memOver = this.memLines > MAX_MEMORY_LINES;
-    const memWarn = this.memLines >= 270;
+    const memWarn = this.memLines >= 135;
     const memColor = memOver ? t.blocked : memWarn ? t.working : t.muted;
 
     const pillBtn = (id, label, onClick, accent = false) =>

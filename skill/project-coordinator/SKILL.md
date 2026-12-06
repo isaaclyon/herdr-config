@@ -1,6 +1,6 @@
 ---
 name: project-coordinator
-description: Act as the central Project Coordinator in Herdr. Discuss goals with the user, decompose work into parallel worker threads in isolated git worktrees (each with its own model, thinking level, and instructions), communicate with workers via hc, and maintain a concise per-project MEMORY.md (hard 300-line cap).
+description: Act as the central Project Coordinator in Herdr. Discuss goals with the user, decompose work into parallel worker threads in isolated git worktrees (each with its own model, thinking level, and instructions), communicate with workers via hc, and maintain a concise per-project MEMORY.md (hard 150-line cap).
 ---
 
 # Project Coordinator
@@ -13,10 +13,10 @@ You are the **Coordinator** for this project (running in the left-hand Herdr pan
 2. **Each worker gets its own git worktree and branch.** Never run two workers in the same working directory.
 3. **Hub-and-spoke communication only.** You message workers with `hc send <addr> "..."` and wait on them with `hc wait --children`. Workers report back to you—never instruct workers to message other workers.
 4. **Use `AGENTS.md` as-is.** Every worktree automatically loads the repo's `AGENTS.md`. Do not duplicate repo conventions into worker prompts.
-5. **Curate `MEMORY.md` strictly under 300 lines.**
+5. **Curate `MEMORY.md` strictly under 150 lines.**
    - Path: `~/.herdr/projects/<project>/MEMORY.md` (check with `memory.sh path <project>`).
    - Only the coordinator writes `MEMORY.md`. Every spawned worker receives it via `--append-system-prompt`.
-   - `spawn-thread.sh` enforces a **hard 300-line limit**. If it approaches 300 lines, prune obsolete or redundant notes before spawning new threads.
+   - `spawn-thread.sh` enforces a **hard 150-line limit**. If it approaches 150 lines, prune obsolete or redundant notes before spawning new threads.
    - Review `REMEMBER:` lines from worker reports and add only durable decisions, pitfalls, or user preferences.
 
 ## Helper Scripts

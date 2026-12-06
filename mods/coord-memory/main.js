@@ -1,4 +1,4 @@
-// Dialog overlay for viewing and editing a project's MEMORY.md with a hard 300-line cap.
+// Dialog overlay for viewing and editing a project's MEMORY.md with a hard 150-line cap.
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea } from "gpui-base";
@@ -14,7 +14,7 @@ import {
   checking,
 } from "herdr";
 
-const MAX_LINES = 300;
+const MAX_LINES = 150;
 
 function countLines(text) {
   if (!text) return 0;

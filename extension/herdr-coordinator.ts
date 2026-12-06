@@ -43,7 +43,7 @@ function buildCoordinatorNote(cwd: string): { project: string; text: string } {
   const text = [
     `You are running in Herdr's Project Coordinator layout (left-hand Coordinator pane) for project "${project}" (${cwd}).`,
     `Load and follow the project-coordinator skill at ${skillPath} when planning, delegating parallel worktree threads, messaging workers via hc, and curating project memory.`,
-    `Shared project memory lives at ${memoryPath} (hard limit: 300 lines; repo conventions stay in AGENTS.md).`,
+    `Shared project memory lives at ${memoryPath} (hard limit: 150 lines; repo conventions stay in AGENTS.md).`,
   ].join("\n");
 
   return { project, text };
