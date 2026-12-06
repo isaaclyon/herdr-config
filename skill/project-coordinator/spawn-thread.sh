@@ -140,6 +140,8 @@ EOF
 
 # Build pi-bolt argv (mark HERDR_THREAD_ROLE=worker so the coordinator extension skips workers)
 pi_cmd=("env" "HERDR_THREAD_ROLE=worker" "pi-bolt")
+# Workers talk to the coordinator via hc only; drop cross-session messaging tools.
+pi_cmd+=("--exclude-tools" "sessions_list,session_send,session_broadcast,session_ask,session_reply")
 if [[ -n "$model" ]]; then
   pi_cmd+=("--model" "$model")
 fi
