@@ -1,0 +1,171 @@
+// Header bar above the live worker terminal in the RHS viewer.
+// Shows Back button, thread status, title, branch, model/thinking badge, Keep as tab, and Cleanup.
+
+import { View, div } from "gpui-kit";
+import { h_flex } from "gpui-base";
+import {
+  terminals,
+  agents,
+  spaces,
+  panes,
+  shared,
+  setShared,
+  run,
+  exec,
+  notify,
+  theme,
+  home,
+} from "herdr";
+
+const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+const STATUS_WORD = { working: "working", blocked: "needs you", done: "done", idle: "idle" };
+
+function shortModel(m) {
+  if (!m) return "";
+  const parts = String(m).split("/");
+  return parts[parts.length - 1];
+}
+
+export default class CoordViewerBar extends View {
+  init() {
+    this.cleaning = false;
+    this.lastSpaceId = null;
+  }
+
+  back() {
+    run("layout.select", { stack: "rhs", child: "threads" });
+  }
+
+  cleanup(addr, force, cx) {
+    if (this.cleaning || !addr) return;
+    this.cleaning = true;
+    cx.notify();
+    const script = `${home()}/.pi/agent/skills/project-coordinator/cleanup-thread.sh`;
+    const args = force ? [addr, "--force"] : [addr];
+    cx.spawn(async (cx) => {
+      try {
+        const r = await exec(script, args);
+        if (r.code === 0) {
+          notify({ title: "Thread cleaned up", body: `Removed ${addr} and its worktree.`, level: "info" });
+          setShared("coord.viewerTerminal", null);
+          run("layout.select", { stack: "rhs", child: "threads" });
+        } else {
+          notify({
+            title: "Cleanup refused",
+            body: (r.stderr || r.stdout || "Could not clean up thread.").trim(),
+            level: "warning",
+          });
+        }
+      } catch (err) {
+        notify({ title: "Cleanup failed", body: String(err), level: "error" });
+      } finally {
+        this.cleaning = false;
+        cx.notify();
+      }
+    });
+  }
+
+  render(cx) {
+    const t = theme();
+    const activeSpace = spaces().find((s) => s.active) ?? null;
+    if (activeSpace && this.lastSpaceId && this.lastSpaceId !== activeSpace.id) {
+      // Switched project: return RHS to thread list for the new project.
+      run("layout.select", { stack: "rhs", child: "threads" });
+    }
+    this.lastSpaceId = activeSpace?.id ?? null;
+
+    const addr = shared("coord.viewerTerminal");
+    const term = addr ? terminals().find((x) => x.address === addr) : null;
+    const agent = addr ? agents().find((a) => a.address === addr) : null;
+    const st = agent?.status ?? term?.status ?? (term?.state === "finished" ? "done" : null);
+    const labels = term?.labels ?? {};
+    const title = labels.task || term?.name || addr || "Thread";
+    const branch = labels.branch || null;
+    const model = shortModel(labels.model);
+    const thinking = labels.thinking || "";
+    const modelBadge = [model, thinking].filter(Boolean).join(" · ");
+    const hasPane = addr ? panes().some((p) => p.terminal === addr) : false;
+
+    const glyph = st === "working" ? SPIN[0] : st === "idle" ? "○" : st ? "●" : "·";
+
+    const btn = (id, label, onClick, danger = false) =>
+      div()
+        .id(id)
+        .flex_none()
+        .px(8)
+        .py(3)
+        .rounded(6)
+        .border_1()
+        .border_color(danger ? t.blocked : t.border)
+        .bg(t.raised)
+        .text_size(11.5)
+        .text_color(danger ? t.blocked : t.muted)
+        .cursor_pointer()
+        .hover((s) => s.bg(t.hover).text_color(danger ? t.blocked : t.foreground))
+        .on_click(onClick)
+        .child(label);
+
+    return h_flex()
+      .size_full()
+      .px(10)
+      .gap(8)
+      .items_center()
+      .bg(t.surface)
+      .border_b(1)
+      .border_color(t.border)
+      .text_size(12)
+      .child(btn("cvb-back", "← Threads", () => this.back()))
+      .child(
+        div()
+          .w(12)
+          .flex_none()
+          .text_color(t[st] ?? t.dim)
+          .when(st === "working", (el) => el.frames(SPIN, 90))
+          .child(glyph),
+      )
+      .child(div().min_w(0).truncate().font_semibold().text_color(t.foreground).child(title))
+      .when(Boolean(st), (el) =>
+        el.child(div().flex_none().text_size(11).text_color(t[st] ?? t.dim).child(STATUS_WORD[st] ?? st)),
+      )
+      .when(Boolean(branch), (el) =>
+        el.child(
+          div()
+            .flex_none()
+            .px(6)
+            .py(1)
+            .rounded(5)
+            .bg(t.raised)
+            .text_size(11)
+            .text_color(t.muted)
+            .child(branch),
+        ),
+      )
+      .when(Boolean(modelBadge), (el) =>
+        el.child(
+          div()
+            .flex_none()
+            .px(6)
+            .py(1)
+            .rounded(5)
+            .border_1()
+            .border_color(t.border)
+            .text_size(11)
+            .text_color(t.dim)
+            .child(modelBadge),
+        ),
+      )
+      .child(div().flex_1())
+      .when(Boolean(addr) && !hasPane && term?.state === "live", (el) =>
+        el.child(
+          btn("cvb-keep", "↗ Tab", () => {
+            run("terminal.keep", { terminal: addr });
+          }),
+        ),
+      )
+      .when(Boolean(addr), (el) =>
+        el.child(
+          btn("cvb-cleanup", this.cleaning ? "Cleaning…" : "Cleanup", (_e, cx) => this.cleanup(addr, false, cx), true),
+        ),
+      );
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "place": "none",
+  "title": "Projects",
+  "overlay": {
+    "kind": "popup",
+    "at": "top",
+    "offset": 44,
+    "width": 580,
+    "height": 0.72
+  }
+}

@@ -1,0 +1,38 @@
+# herdr-config
+
+Personal [Herdr](https://github.com/herdr-dev) configuration, layouts, mods, and the **Project Coordinator** workflow for `pi-bolt`.
+
+## What's inside
+
+- **`layouts/coordinator.json`** — No-sidebar, 50/50 split layout: interactive Coordinator `pi-bolt` terminal on the left, live worker thread list & interactive thread viewer on the right, with a minimal top bar.
+- **`mods/`** — Custom Herdr UI mods:
+  - `coord-bar` — Top bar with project switcher pill, repo/branch status, Start Coordinator button, `MEMORY N/300` badge, and `+ Thread`.
+  - `coord-picker` — Compact, keyboard-first project switcher (`Cmd+.`) grouping projects by status (`Needs attention` → `Working` → `Projects`), nesting git worktrees under their parent repo, and indicating remote machines.
+  - `coord-threads` — Live worker list grouped by status with branch, `model · thinking` pill, elapsed time, and PR badges.
+  - `coord-viewer-bar` / `coord-viewer-empty` — Header bar for the interactive worker terminal (back, promote to tab, cleanup).
+  - `coord-memory` — Editor dialog for per-project `~/.herdr/projects/<project>/MEMORY.md` with a hard 300-line cap.
+  - `coord-spawn` — Manual thread spawner dialog.
+- **`skill/project-coordinator/`** — Coordinator skill (`SKILL.md`) and helper scripts (`spawn-thread.sh`, `cleanup-thread.sh`, `memory.sh`) for managing isolated git worktree workers via `hc`.
+- **`extension/herdr-coordinator.ts`** — Tiny Pi extension that automatically enables Coordinator context when Herdr is in the `coordinator` layout (and stays a no-op outside it or inside worker threads).
+
+## Install
+
+```bash
+./install.sh
+```
+
+This copies `layouts/coordinator.json` into `~/.config/herdr-app/layouts/` and symlinks the mods, skill, and Pi extension into place so edits hot-reload immediately.
+
+Optional keybinding in `~/.config/herdr-app/keys.json` under `"layout:coordinator"`:
+
+```json
+{
+  "layout:coordinator": {
+    "cmd-.": "mod.open:coord-picker"
+  }
+}
+```
+
+## Security
+
+Secret scanning runs via [gitleaks](https://github.com/gitleaks/gitleaks) in GitHub Actions (`.github/workflows/gitleaks.yml`) and locally via `.githooks/pre-commit`.

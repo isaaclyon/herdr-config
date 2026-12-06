@@ -1,0 +1,85 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
+function slugify(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function isCoordinatorLayoutActive(): boolean {
+  const appHome = process.env.HERDR_APP_HOME || path.join(os.homedir(), ".config", "herdr-app");
+  const sharedPath = path.join(appHome, "shared.json");
+  try {
+    const raw = fs.readFileSync(sharedPath, "utf8");
+    const data = JSON.parse(raw);
+    return data?.layout === "coordinator";
+  } catch {
+    return false;
+  }
+}
+
+function buildCoordinatorNote(cwd: string): { project: string; text: string } {
+  const project = slugify(path.basename(cwd)) || "project";
+  const projectsDir = process.env.HERDR_PROJECTS_DIR || path.join(os.homedir(), ".herdr", "projects");
+  const memoryPath = path.join(projectsDir, project, "MEMORY.md");
+  const skillPath = path.join(os.homedir(), ".pi", "agent", "skills", "project-coordinator", "SKILL.md");
+
+  const text = [
+    `You are running in Herdr's Project Coordinator layout (left-hand Coordinator pane) for project "${project}" (${cwd}).`,
+    `Load and follow the project-coordinator skill at ${skillPath} when planning, delegating parallel worktree threads, messaging workers via hc, and curating project memory.`,
+    `Shared project memory lives at ${memoryPath} (hard limit: 300 lines; repo conventions stay in AGENTS.md).`,
+  ].join("\n");
+
+  return { project, text };
+}
+
+export default function (pi: ExtensionAPI) {
+  // Fast no-op outside Herdr or inside spawned worker threads
+  if (!process.env.HC_TERMINAL_ID || process.env.HERDR_THREAD_ROLE === "worker") {
+    return;
+  }
+
+  // Track whether we already injected the one-time message for agy/pi-gravity sessions
+  let agyInjectedForProject: string | null = null;
+  const resetAgy = () => {
+    agyInjectedForProject = null;
+  };
+  pi.on("session_start", resetAgy);
+  pi.on("session_tree", resetAgy);
+
+  pi.on("before_agent_start", (event, ctx) => {
+    const active = isCoordinatorLayoutActive();
+    const sections = event.systemPromptOptions?.sections;
+
+    if (!active) {
+      if (sections) delete sections.herdr_coordinator;
+      agyInjectedForProject = null;
+      return;
+    }
+
+    const cwd = ctx.cwd || process.cwd();
+    const { project, text } = buildCoordinatorNote(cwd);
+
+    // Native pi-bolt providers (anthropic, openai-codex, etc.): patch prompt section cleanly
+    if (sections) {
+      sections.herdr_coordinator = text;
+    }
+
+    // pi-gravity (agy/*) delegates to Antigravity over ACP and ignores systemPromptOptions.sections,
+    // so also inject a one-time context message when entering coordinator mode.
+    if (ctx.model?.provider === "agy" && agyInjectedForProject !== project) {
+      agyInjectedForProject = project;
+      return {
+        message: {
+          customType: "herdr-coordinator",
+          content: `[Herdr Project Coordinator]\n${text}`,
+          display: false,
+        },
+      };
+    }
+  });
+}
